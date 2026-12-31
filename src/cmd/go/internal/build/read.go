@@ -361,6 +361,8 @@ func readGoInfo(f io.Reader, info *fileInfo) error {
 		r.readRest()
 	}
 
+	addDerivedImports(r, info)
+
 	// If the file imports "embed",
 	// we have to look for //go:embed comments
 	// in the remainder of the file.
