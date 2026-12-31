@@ -117,3 +117,32 @@ type Y struct{ G }
 type Z struct {
 	V string `query:""`
 }
+
+@derive(Binary) // ERROR "requires a non-generic struct type"
+type BA [4]byte
+
+@derive(Binary) // ERROR "field N: int has no fixed size"
+type BB struct{ N int }
+
+@derive(Binary) // ERROR "field S.T: string has no fixed size"
+type BC struct{ S struct{ T string } }
+
+@derive(Binary) // ERROR "field V: unsupported type"
+type BD struct{ V []byte }
+
+@derive(Binary) // ERROR "field V: unsupported type"
+type BE struct{ V *uint8 }
+
+@derive(Binary) // ERROR "unexported field v cannot be set by binary.Read"
+type BF struct{ v uint8 }
+
+@derive(Binary) // ERROR "field V: types of other packages are not supported"
+type BG struct{ V time.Duration }
+
+@derive(Binary) // ERROR "field Next: recursive type BH"
+type BH struct{ Next [1]BH }
+
+@derive(Binary) // ERROR "field V: generic types are not supported"
+type BI struct{ V BJ[int] }
+
+type BJ[T any] struct{ X uint8 }

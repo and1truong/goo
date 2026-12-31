@@ -363,6 +363,9 @@ type T struct{}
 @derive(HTTPRequest, JSON)
 type U struct{}
 
+@derive(Binary)
+type V struct{}
+
 var _ = fmt.Sprint
 `
 	info := &fileInfo{name: "x.go", fset: token.NewFileSet()}
@@ -373,7 +376,7 @@ var _ = fmt.Sprint
 	for _, imp := range info.imports {
 		got = append(got, imp.path)
 	}
-	want := []string{"fmt", "encoding/json/jsontext", "encoding/json/v2", "fmt", "net/http", "strconv"}
+	want := []string{"fmt", "encoding/json/jsontext", "encoding/json/v2", "fmt", "net/http", "strconv", "encoding/binary", "math"}
 	if !slices.Equal(got, want) {
 		t.Errorf("imports = %q, want %q", got, want)
 	}

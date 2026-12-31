@@ -16,6 +16,7 @@ import (
 // derivedImports lists, for each deriver, the packages imported by the code
 // that the compiler generates for it.
 var derivedImports = map[string][]string{
+	"Binary":      {"encoding/binary", "math"},
 	"HTTPRequest": {"fmt", "net/http", "strconv"},
 	"JSON":        {"encoding/json/jsontext", "encoding/json/v2"},
 }

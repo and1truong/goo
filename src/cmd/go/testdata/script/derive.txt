@@ -7,17 +7,17 @@
 # Without the module index.
 env GODEBUG=goindex=0
 go list -f '{{.Imports}}' ./model
-stdout '^\[encoding/json/jsontext encoding/json/v2 fmt net/http strconv\]$'
+stdout '^\[encoding/binary encoding/json/jsontext encoding/json/v2 fmt math net/http strconv\]$'
 go build ./...
 go vet ./...
 
 # With the module index, which skips files modified moments ago.
 env GODEBUG=
 go list -f '{{.Imports}}' ./model
-stdout '^\[encoding/json/jsontext encoding/json/v2 fmt net/http strconv\]$'
+stdout '^\[encoding/binary encoding/json/jsontext encoding/json/v2 fmt math net/http strconv\]$'
 sleep 3s
 go list -f '{{.Imports}}' ./model
-stdout '^\[encoding/json/jsontext encoding/json/v2 fmt net/http strconv\]$'
+stdout '^\[encoding/binary encoding/json/jsontext encoding/json/v2 fmt math net/http strconv\]$'
 go build ./...
 
 go run .
@@ -34,6 +34,12 @@ package model
 type User struct {
 	ID   int    `json:"id" path:"id"`
 	Name string `json:"name" query:"name"`
+}
+
+@derive(Binary)
+type Record struct {
+	ID    uint32
+	Score float64
 }
 -- main.go --
 package main
