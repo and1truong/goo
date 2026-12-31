@@ -657,6 +657,7 @@ func lookupMarshaler(t reflect.Type) *marshaler {
 	}
 
 	fnc := makeDefaultMarshaler(t)
+	fnc = makeDerivedMarshaler(fnc, t)
 	fnc = makeMethodMarshaler(fnc, t)
 	fnc = makeTimeMarshaler(fnc, t)
 
@@ -673,6 +674,7 @@ func lookupUnmarshaler(t reflect.Type) *unmarshaler {
 	}
 
 	fnc := makeDefaultUnmarshaler(t)
+	fnc = makeDerivedUnmarshaler(fnc, t)
 	fnc = makeMethodUnmarshaler(fnc, t)
 	fnc = makeTimeUnmarshaler(fnc, t)
 

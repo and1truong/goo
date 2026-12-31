@@ -19,3 +19,54 @@ type C = int
 
 @derive(String, String) // ERROR "duplicate @derive\(String\)"
 type D int
+
+@derive(JSON) // ERROR "requires a non-generic struct type"
+type E int
+
+@derive(JSON) // ERROR "requires a non-generic struct type"
+type F[T any] struct{ V T }
+
+@derive(JSON) // ERROR "unknown or unsupported json tag option \x22omitemtpy\x22"
+type G struct {
+	Name string `json:"name,omitemtpy"`
+}
+
+@derive(JSON) // ERROR "malformed json tag"
+type H struct {
+	Name string `json:name`
+}
+
+@derive(JSON) // ERROR "fields A and B have the same JSON name"
+type I struct {
+	A int `json:"x"`
+	B int `json:"x"`
+}
+
+@derive(JSON) // ERROR "channels and functions cannot be encoded"
+type J struct{ C chan int }
+
+@derive(JSON) // ERROR "embedded fields are not supported"
+type K struct{ G }
+
+@derive(JSON) // ERROR "unexported field a cannot have a json tag"
+type L struct {
+	a int `json:"a"`
+}
+
+@derive(JSON) // ERROR "struct has no exported fields"
+type M struct{ a int }
+
+@derive(JSON) // ERROR "omitempty is only supported for"
+type N struct {
+	V G `json:",omitempty"`
+}
+
+@derive(JSON) // ERROR "omitzero is only supported for"
+type O struct {
+	V G `json:",omitzero"`
+}
+
+@derive(JSON) // ERROR "P already has a MarshalJSON method"
+type P struct{ V int }
+
+func (P) MarshalJSON() ([]byte, error) { return nil, nil }

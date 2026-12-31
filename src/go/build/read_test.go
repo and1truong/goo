@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/token"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -348,5 +349,29 @@ func TestReadEmbed(t *testing.T) {
 		if got != want {
 			t.Errorf("#%d: embeds:\n%s\nwant:\n%s", i, got, want)
 		}
+	}
+}
+
+func TestReadDerivedImports(t *testing.T) {
+	const src = `package p
+
+import "fmt"
+
+@derive(JSON)
+type T struct{}
+
+var _ = fmt.Sprint
+`
+	info := &fileInfo{name: "x.go", fset: token.NewFileSet()}
+	if err := readGoInfo(strings.NewReader(src), info); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, imp := range info.imports {
+		got = append(got, imp.path)
+	}
+	want := []string{"fmt", "encoding/json/jsontext", "encoding/json/v2"}
+	if !slices.Equal(got, want) {
+		t.Errorf("imports = %q, want %q", got, want)
 	}
 }

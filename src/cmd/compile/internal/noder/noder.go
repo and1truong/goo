@@ -73,7 +73,7 @@ func LoadPackage(filenames []string) {
 	}
 	base.Timer.AddEvent(int64(lines), "lines")
 
-	expandDerives(m, noders)
+	noders = expandDerives(m, noders)
 
 	unified(m, noders)
 }
