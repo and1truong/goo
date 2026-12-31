@@ -361,8 +361,6 @@ func readGoInfo(f io.Reader, info *fileInfo) error {
 		r.readRest()
 	}
 
-	addDerivedImports(r, info)
-
 	// If the file imports "embed",
 	// we have to look for //go:embed comments
 	// in the remainder of the file.
@@ -395,6 +393,8 @@ func readGoInfo(f io.Reader, info *fileInfo) error {
 	if hasCgo {
 		info.cgoBindings = HasCgoBindingPragma(r.buf)
 	}
+
+	addDerivedImports(r, info)
 
 	return nil
 }

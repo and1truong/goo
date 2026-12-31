@@ -381,3 +381,33 @@ var _ = fmt.Sprint
 		t.Errorf("imports = %q, want %q", got, want)
 	}
 }
+
+func TestReadDerivedImportsElsewhere(t *testing.T) {
+	// The "@" may be followed by space, the file may import "embed", which
+	// reads the rest of the file first, and "@" alone is not enough.
+	long := "// someone@example.com\n" + strings.Repeat("var _ = 0\n", 2000)
+	for _, tt := range []struct {
+		src  string
+		want []string
+	}{
+		{"package p\n\nvar x int\n" + long, nil},
+		{"package p\n\nvar x int\n\t// @derive(JSON)\n" + long, nil},
+		{"package p\n\nvar x int\n" + long + "@ derive(Binary)\ntype T struct{}\n", []string{"encoding/binary", "math"}},
+		{"package p\n\nimport \"embed\"\n\nvar x embed.FS\n" + long + "@derive(Binary)\ntype T struct{}\n", []string{"embed", "encoding/binary", "math"}},
+	} {
+		info := &fileInfo{name: "p.go", fset: token.NewFileSet()}
+		if err := readGoInfo(strings.NewReader(tt.src), info); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, imp := range info.imports {
+			got = append(got, imp.path)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("imports of %.40q... = %v, want %v", tt.src, got, tt.want)
+		}
+		if header := string(info.header); !strings.HasPrefix(tt.src, header) || len(header) > 100 {
+			t.Errorf("header = %d bytes, %.60q...", len(header), header)
+		}
+	}
+}
