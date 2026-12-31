@@ -153,7 +153,9 @@ func main() {
 		case "stringify", "omitzero", "nilnull", "v1":
 			use = false
 		}
-		b, err := json.Marshal(All{}, opts)
+		// Color is not zero, so that no option omits it.
+		derived.marshal, derived.unmarshal = false, false
+		b, err := json.Marshal(All{Color: 1}, opts)
 		check(err == nil && derived.marshal == use, "%s: derived marshal = %v, err %v", name, derived.marshal, err)
 		var v All
 		err = json.Unmarshal(b, &v, opts)
