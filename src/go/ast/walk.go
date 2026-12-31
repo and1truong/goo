@@ -317,7 +317,13 @@ func Walk(v Visitor, node Node) {
 		if n.Doc != nil {
 			Walk(v, n.Doc)
 		}
+		if n.Derive != nil {
+			Walk(v, n.Derive)
+		}
 		walkList(v, n.Specs)
+
+	case *Derive:
+		walkList(v, n.Names)
 
 	case *FuncDecl:
 		if n.Doc != nil {

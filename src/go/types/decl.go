@@ -157,7 +157,8 @@ func (check *Checker) objDecl(obj Object) {
 	case *TypeName:
 		// invalid recursive types are detected via path
 		check.typeDecl(obj, d.tdecl)
-		check.collectMethods(obj) // methods can only be added to top-level types
+		check.declareDerived(obj, d.derive) // before collectMethods, to catch redeclarations
+		check.collectMethods(obj)           // methods can only be added to top-level types
 	case *Func:
 		// functions may be recursive - no need to track dependencies
 		check.funcDecl(obj, d)
@@ -319,7 +320,10 @@ type (
 		inherited bool
 	}
 	varDecl  struct{ spec *ast.ValueSpec }
-	typeDecl struct{ spec *ast.TypeSpec }
+	typeDecl struct {
+		spec   *ast.TypeSpec
+		derive *ast.Derive // @derive annotation; or nil
+	}
 	funcDecl struct{ decl *ast.FuncDecl }
 )
 
@@ -367,7 +371,7 @@ func (check *Checker) walkDecl(d ast.Decl, f func(decl)) {
 					check.errorf(s, InvalidSyntaxTree, "invalid token %s", d.Tok)
 				}
 			case *ast.TypeSpec:
-				f(typeDecl{s})
+				f(typeDecl{s, d.Derive})
 			default:
 				check.errorf(s, InvalidSyntaxTree, "unknown ast.Spec node %T", s)
 			}

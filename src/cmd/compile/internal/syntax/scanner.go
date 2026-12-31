@@ -318,7 +318,6 @@ redo:
 		s.tok = _Operator
 
 	case '@':
-		s.nextch()
 		s.tok = _At
 
 	case '~':

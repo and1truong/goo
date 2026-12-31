@@ -21,6 +21,7 @@ import (
 // expandDerives appends the declarations generated for every @derive in the
 // package to the file that holds the deriving type.
 func expandDerives(m posMap, noders []*noder) {
+	failed := false
 	for _, p := range noders {
 		// Generated declarations are appended while ranging over the
 		// original list, which does not revisit them.
@@ -44,13 +45,16 @@ func expandDerives(m posMap, noders []*noder) {
 				seen[name.Value] = true
 				if err != nil {
 					base.ErrorfAt(m.makeXPos(name.Pos()), 0, "%v", err)
+					failed = true
 					continue
 				}
 				p.file.DeclList = append(p.file.DeclList, parseDerived(name, src)...)
 			}
 		}
 	}
-	if base.Errors() > 0 {
+	// Stop only for errors reported here, to avoid follow-on errors about
+	// missing methods. Earlier syntax errors must not hide type errors.
+	if failed {
 		base.ErrorExit()
 	}
 }
