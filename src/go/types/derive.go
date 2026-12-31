@@ -7,9 +7,9 @@ package types
 import "go/ast"
 
 // declareDerived declares the methods that the compiler generates for the
-// @derive annotation x of the type obj. Only the signatures matter here; the
-// compiler generates the bodies and reports invalid uses of @derive.
-// (See cmd/compile/internal/noder/derive.go.)
+// @derive annotation x of the type obj and that other code may call. Only the
+// signatures matter here; the compiler generates the bodies and reports invalid
+// uses of @derive. (See cmd/compile/internal/noder/derive.go.)
 func (check *Checker) declareDerived(obj *TypeName, x *ast.Derive) {
 	if x == nil {
 		return
@@ -19,15 +19,28 @@ func (check *Checker) declareDerived(obj *TypeName, x *ast.Derive) {
 		return
 	}
 	for _, name := range x.Names {
-		if name.Name != "String" {
-			continue
+		pos := name.Pos()
+		declare := func(method string, recv Type, params []*Var, result Type) {
+			sig := NewSignatureType(NewParam(pos, check.pkg, "", recv), nil, nil,
+				NewTuple(params...), NewTuple(NewParam(pos, check.pkg, "", result)), false)
+			named.AddMethod(NewFunc(pos, check.pkg, method, sig))
 		}
-		if t, ok := named.Underlying().(*Basic); !ok || t.Info()&IsInteger == 0 {
-			continue
+		switch name.Name {
+		case "String":
+			if t, ok := named.Underlying().(*Basic); ok && t.Info()&IsInteger != 0 {
+				declare("String", named, nil, Typ[String])
+			}
+		case "HTTPRequest":
+			if _, ok := named.Underlying().(*Struct); !ok {
+				continue
+			}
+			http := check.importPackage(name, "net/http", ".")
+			request, _ := http.Scope().Lookup("Request").(*TypeName)
+			if request == nil {
+				continue // the import failed and has been reported
+			}
+			r := NewParam(pos, check.pkg, "r", NewPointer(request.Type()))
+			declare("Bind", NewPointer(named), []*Var{r}, Universe.Lookup("error").Type())
 		}
-		recv := NewParam(name.Pos(), check.pkg, "", named)
-		result := NewParam(name.Pos(), check.pkg, "", Typ[String])
-		sig := NewSignatureType(recv, nil, nil, nil, NewTuple(result), false)
-		named.AddMethod(NewFunc(name.Pos(), check.pkg, "String", sig))
 	}
 }

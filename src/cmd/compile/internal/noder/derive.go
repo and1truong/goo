@@ -16,8 +16,8 @@ import (
 // parsing and before type checking: the generated declarations are ordinary
 // Go source and are checked like hand-written code.
 //
-// The derivers are String, for defined integer types, and JSON, for struct
-// types (see derive_json.go).
+// The derivers are String, for defined integer types, JSON, for struct types
+// (see derive_json.go), and HTTPRequest (see derive_http.go).
 
 // expandDerives adds the declarations generated for every @derive in the
 // package, and returns noders with any files it had to create for them.
@@ -43,6 +43,8 @@ func expandDerives(m posMap, noders []*noder) []*noder {
 					src, err = deriveString(td, noders)
 				case name.Value == "JSON":
 					src, err = deriveJSON(p.file.PkgName.Value, td, noders)
+				case name.Value == "HTTPRequest":
+					src, err = deriveHTTPRequest(p.file.PkgName.Value, td, noders)
 				default:
 					err = fmt.Errorf("unknown deriver %s", name.Value)
 				}
@@ -52,7 +54,7 @@ func expandDerives(m posMap, noders []*noder) []*noder {
 					failed = true
 					continue
 				}
-				if name.Value == "JSON" {
+				if name.Value != "String" {
 					// The code needs imports, so it gets its own file.
 					generated = append(generated, &noder{file: parseDerived(name, src)})
 					continue

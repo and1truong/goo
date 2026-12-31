@@ -1,0 +1,58 @@
+# @derive names no packages, but cmd/go must build those that the generated
+# code imports. cmd/go reads the source files with one of two copies of
+# go/build, depending on whether it can index the directory.
+
+[short] skip
+
+# Without the module index.
+env GODEBUG=goindex=0
+go list -f '{{.Imports}}' ./model
+stdout '^\[encoding/json/jsontext encoding/json/v2 fmt net/http strconv\]$'
+go build ./...
+go vet ./...
+
+# With the module index, which skips files modified moments ago.
+env GODEBUG=
+go list -f '{{.Imports}}' ./model
+stdout '^\[encoding/json/jsontext encoding/json/v2 fmt net/http strconv\]$'
+sleep 3s
+go list -f '{{.Imports}}' ./model
+stdout '^\[encoding/json/jsontext encoding/json/v2 fmt net/http strconv\]$'
+go build ./...
+
+go run .
+stdout '^\{"id":7,"name":"n"\} <nil>$'
+
+-- go.mod --
+module example.com/m
+
+go 1.28
+-- model/model.go --
+package model
+
+@derive(JSON, HTTPRequest)
+type User struct {
+	ID   int    `json:"id" path:"id"`
+	Name string `json:"name" query:"name"`
+}
+-- main.go --
+package main
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+
+	"example.com/m/model"
+)
+
+func main() {
+	r, _ := http.NewRequest("GET", "/?name=n", nil)
+	r.SetPathValue("id", "7")
+	var u model.User
+	if err := u.Bind(r); err != nil {
+		panic(err)
+	}
+	b, err := json.Marshal(u)
+	fmt.Println(string(b), err)
+}

@@ -70,3 +70,50 @@ type O struct {
 type P struct{ V int }
 
 func (P) MarshalJSON() ([]byte, error) { return nil, nil }
+
+@derive(HTTPRequest) // ERROR "requires a non-generic struct type"
+type Q int
+
+@derive(HTTPRequest) // ERROR "field V has no path, query or header tag"
+type R struct {
+	V string `qeury:"v"`
+}
+
+@derive(HTTPRequest) // ERROR "field V has both a path and a query tag"
+type S struct {
+	V string `path:"v" query:"v"`
+}
+
+@derive(HTTPRequest) // ERROR "unknown query tag option \x22requird\x22"
+type T struct {
+	V string `query:"v,requird"`
+}
+
+@derive(HTTPRequest) // ERROR "fields A and B are both bound to header \x22x-a\x22"
+type U struct {
+	A string `header:"X-A"`
+	B string `header:"x-a"`
+}
+
+@derive(HTTPRequest) // ERROR "field V: unsupported type"
+type V struct {
+	V map[string]string `query:"v"`
+}
+
+@derive(HTTPRequest) // ERROR "field V: unsupported type"
+type W struct {
+	V G `query:"v"`
+}
+
+@derive(HTTPRequest) // ERROR "cannot be bound to a slice or pointer"
+type X struct {
+	V []string `path:"v"`
+}
+
+@derive(HTTPRequest) // ERROR "embedded fields are not supported"
+type Y struct{ G }
+
+@derive(HTTPRequest) // ERROR "field V has an empty query name"
+type Z struct {
+	V string `query:""`
+}
