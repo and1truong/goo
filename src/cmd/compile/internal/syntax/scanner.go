@@ -317,6 +317,10 @@ redo:
 		}
 		s.tok = _Operator
 
+	case '@':
+		s.nextch()
+		s.tok = _At
+
 	case '~':
 		s.op, s.prec = Tilde, 0
 		s.tok = _Operator
