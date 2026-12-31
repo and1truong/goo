@@ -274,7 +274,20 @@ func Read(r io.Reader, order ByteOrder, data any) error {
 	switch v.Kind() {
 	case reflect.Pointer:
 		v = v.Elem()
-		size = dataSize(v)
+		var derived bool
+		size, derived = sizeAndDerived(v)
+		if derived {
+			if codec, big, ok := derivedCodec(order, data); ok {
+				if d, ok := codec.(derivedDecoder); ok {
+					bs := make([]byte, size)
+					if _, err := io.ReadFull(r, bs); err != nil {
+						return err
+					}
+					d.DeriveBinaryDecode(bs, big)
+					return nil
+				}
+			}
+		}
 	case reflect.Slice:
 		size = dataSize(v)
 	}
@@ -311,7 +324,19 @@ func Decode(buf []byte, order ByteOrder, data any) (int, error) {
 	switch v.Kind() {
 	case reflect.Pointer:
 		v = v.Elem()
-		size = dataSize(v)
+		var derived bool
+		size, derived = sizeAndDerived(v)
+		if derived {
+			if codec, big, ok := derivedCodec(order, data); ok {
+				if d, ok := codec.(derivedDecoder); ok {
+					if len(buf) < size {
+						return 0, errBufferTooSmall
+					}
+					d.DeriveBinaryDecode(buf[:size], big)
+					return size, nil
+				}
+			}
+		}
 	case reflect.Slice:
 		size = dataSize(v)
 	}
@@ -421,12 +446,19 @@ func Write(w io.Writer, order ByteOrder, data any) error {
 
 	// Fallback to reflect-based encoding.
 	v := reflect.Indirect(reflect.ValueOf(data))
-	size := dataSize(v)
+	size, derived := sizeAndDerived(v)
 	if size < 0 {
 		return errors.New("binary.Write: some values are not fixed-sized in type " + reflect.TypeOf(data).String())
 	}
 
 	buf := make([]byte, size)
+	if derived {
+		if codec, big, ok := derivedCodec(order, data); ok {
+			codec.DeriveBinaryEncode(buf, big)
+			_, err := w.Write(buf)
+			return err
+		}
+	}
 	e := &encoder{order: order, buf: buf}
 	e.value(v)
 	_, err := w.Write(buf)
@@ -450,13 +482,19 @@ func Encode(buf []byte, order ByteOrder, data any) (int, error) {
 
 	// Fallback to reflect-based encoding.
 	v := reflect.Indirect(reflect.ValueOf(data))
-	size := dataSize(v)
+	size, derived := sizeAndDerived(v)
 	if size < 0 {
 		return 0, errors.New("binary.Encode: some values are not fixed-sized in type " + reflect.TypeOf(data).String())
 	}
 
 	if len(buf) < size {
 		return 0, errBufferTooSmall
+	}
+	if derived {
+		if codec, big, ok := derivedCodec(order, data); ok {
+			codec.DeriveBinaryEncode(buf[:size], big)
+			return size, nil
+		}
 	}
 	e := &encoder{order: order, buf: buf}
 	e.value(v)
@@ -477,12 +515,18 @@ func Append(buf []byte, order ByteOrder, data any) ([]byte, error) {
 
 	// Fallback to reflect-based encoding.
 	v := reflect.Indirect(reflect.ValueOf(data))
-	size := dataSize(v)
+	size, derived := sizeAndDerived(v)
 	if size < 0 {
 		return nil, errors.New("binary.Append: some values are not fixed-sized in type " + reflect.TypeOf(data).String())
 	}
 
 	buf, pos := ensure(buf, size)
+	if derived {
+		if codec, big, ok := derivedCodec(order, data); ok {
+			codec.DeriveBinaryEncode(pos, big)
+			return buf, nil
+		}
+	}
 	e := &encoder{order: order, buf: pos}
 	e.value(v)
 	return buf, nil
@@ -689,7 +733,7 @@ func Size(v any) int {
 	return dataSize(reflect.Indirect(reflect.ValueOf(v)))
 }
 
-var structSize sync.Map // map[reflect.Type]int
+var structSize sync.Map // map[reflect.Type]structInfo
 
 // dataSize returns the number of bytes the actual data represented by v occupies in memory.
 // For compound structures, it sums the sizes of the elements. Thus, for instance, for a slice
@@ -699,26 +743,18 @@ func dataSize(v reflect.Value) int {
 	switch v.Kind() {
 	case reflect.Slice, reflect.Array:
 		t := v.Type().Elem()
-		if size, ok := structSize.Load(t); ok {
-			return size.(int) * v.Len()
+		var size int
+		if t.Kind() == reflect.Struct {
+			size = infoOf(t).size
+		} else {
+			size = sizeof(t)
 		}
-
-		size := sizeof(t)
 		if size >= 0 {
-			if t.Kind() == reflect.Struct {
-				structSize.Store(t, size)
-			}
 			return size * v.Len()
 		}
 
 	case reflect.Struct:
-		t := v.Type()
-		if size, ok := structSize.Load(t); ok {
-			return size.(int)
-		}
-		size := sizeof(t)
-		structSize.Store(t, size)
-		return size
+		return infoOf(v.Type()).size
 
 	default:
 		if v.IsValid() {

@@ -448,6 +448,7 @@ var declStart = map[token.Token]bool{
 	token.CONST:  true,
 	token.TYPE:   true,
 	token.VAR:    true,
+	token.AT:     true,
 }
 
 var exprEnd = map[token.Token]bool{
@@ -2837,6 +2838,9 @@ func (p *parser) parseDecl(sync map[token.Token]bool) ast.Decl {
 	case token.FUNC:
 		return p.parseFuncDecl()
 
+	case token.AT:
+		return p.parseDerivedDecl(sync)
+
 	default:
 		pos := p.pos
 		p.errorExpected(pos, "declaration")
@@ -2845,6 +2849,53 @@ func (p *parser) parseDecl(sync map[token.Token]bool) ast.Decl {
 	}
 
 	return p.parseGenDecl(p.tok, f)
+}
+
+// parseDerivedDecl parses a type declaration preceded by "@derive(A, B)".
+func (p *parser) parseDerivedDecl(sync map[token.Token]bool) ast.Decl {
+	if p.trace {
+		defer un(trace(p, "DerivedDecl"))
+	}
+
+	doc := p.leadComment
+	derive := &ast.Derive{At: p.pos}
+	p.next()
+	bad := func(msg string) ast.Decl {
+		p.errorExpected(p.pos, msg)
+		p.advance(sync)
+		return &ast.BadDecl{From: derive.At, To: p.pos}
+	}
+	if p.tok != token.IDENT || p.lit != "derive" {
+		return bad("derive")
+	}
+	p.next()
+	p.expect(token.LPAREN)
+	for p.tok != token.RPAREN && p.tok != token.EOF {
+		derive.Names = append(derive.Names, p.parseIdent())
+		if !p.atComma("@derive argument list", token.RPAREN) {
+			break
+		}
+		p.next()
+	}
+	if len(derive.Names) == 0 {
+		p.errorExpected(p.pos, "deriver name")
+	}
+	derive.Rparen = p.expectClosing(token.RPAREN, "@derive argument list")
+	if p.tok == token.SEMICOLON {
+		p.next()
+	}
+	if p.tok != token.TYPE {
+		return bad("type declaration")
+	}
+	d := p.parseGenDecl(token.TYPE, p.parseTypeSpec)
+	if d.Lparen.IsValid() {
+		p.error(d.Lparen, "@derive cannot apply to a grouped type declaration")
+	}
+	d.Derive = derive
+	if doc != nil {
+		d.Doc = doc
+	}
+	return d
 }
 
 // ----------------------------------------------------------------------------

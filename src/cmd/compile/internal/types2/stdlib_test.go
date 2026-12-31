@@ -293,6 +293,9 @@ func TestStdTest(t *testing.T) {
 	}
 
 	testTestDir(t, filepath.Join(testenv.GOROOT(t), "test"),
+		"derive.go",      // @derive is expanded before types2 runs
+		"derive1.go",     // @derive is checked before types2 runs
+		"derivehttp.go",  // @derive is expanded before types2 runs
 		"cmplxdivide.go", // also needs file cmplxdivide1.go - ignore
 		"directive.go",   // tests compiler rejection of bad directive placement - ignore
 		"directive2.go",  // tests compiler rejection of bad directive placement - ignore

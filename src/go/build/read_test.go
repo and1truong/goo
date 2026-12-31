@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"go/token"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -347,6 +348,66 @@ func TestReadEmbed(t *testing.T) {
 		want := strings.Join(strings.Fields(tt.out), "\n")
 		if got != want {
 			t.Errorf("#%d: embeds:\n%s\nwant:\n%s", i, got, want)
+		}
+	}
+}
+
+func TestReadDerivedImports(t *testing.T) {
+	const src = `package p
+
+import "fmt"
+
+@derive(JSON)
+type T struct{}
+
+@derive(HTTPRequest, JSON)
+type U struct{}
+
+@derive(Binary)
+type V struct{}
+
+var _ = fmt.Sprint
+`
+	info := &fileInfo{name: "x.go", fset: token.NewFileSet()}
+	if err := readGoInfo(strings.NewReader(src), info); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, imp := range info.imports {
+		got = append(got, imp.path)
+	}
+	want := []string{"fmt", "encoding/json/jsontext", "encoding/json/v2", "fmt", "net/http", "strconv", "encoding/binary", "math"}
+	if !slices.Equal(got, want) {
+		t.Errorf("imports = %q, want %q", got, want)
+	}
+}
+
+func TestReadDerivedImportsElsewhere(t *testing.T) {
+	// The "@" may be followed by space, the file may import "embed", which
+	// reads the rest of the file first, and "@" alone is not enough.
+	long := "// someone@example.com\n" + strings.Repeat("var _ = 0\n", 2000)
+	for _, tt := range []struct {
+		src  string
+		want []string
+	}{
+		{"package p\n\nvar x int\n" + long, nil},
+		{"package p\n\nvar x int\n\t// @derive(JSON)\n" + long, nil},
+		{"package p\n\nvar x int\n" + long + "@ derive(Binary)\ntype T struct{}\n", []string{"encoding/binary", "math"}},
+		{"package p\n\nimport \"embed\"\n\nvar x embed.FS\n" + long + "@derive(Binary)\ntype T struct{}\n", []string{"embed", "encoding/binary", "math"}},
+	} {
+		info := &fileInfo{name: "p.go", fset: token.NewFileSet()}
+		if err := readGoInfo(strings.NewReader(tt.src), info); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, imp := range info.imports {
+			got = append(got, imp.path)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("imports of %.40q... = %v, want %v", tt.src, got, tt.want)
+		}
+		if header := string(info.header); !strings.HasPrefix(tt.src, header) || len(header) > 100 {
+			t.Errorf("header = %d bytes, %.60q...", len(header), header)
 		}
 	}
 }

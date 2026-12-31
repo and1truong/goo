@@ -658,6 +658,11 @@ func (p *printer) printRawNode(n Node) {
 		}
 
 	case *TypeDecl:
+		if n.Derive != nil {
+			p.print(_At, _Name, "derive", _Lparen)
+			p.printNameList(n.Derive)
+			p.print(_Rparen, newline)
+		}
 		if n.Group == nil {
 			p.print(_Type, blank)
 		}

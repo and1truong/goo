@@ -971,6 +971,18 @@ func (*ImportSpec) specNode() {}
 func (*ValueSpec) specNode()  {}
 func (*TypeSpec) specNode()   {}
 
+// A Derive node represents an "@derive(A, B)" annotation, which asks the
+// compiler to generate declarations for the type declaration that follows it.
+type Derive struct {
+	At     token.Pos // position of "@"
+	Names  []*Ident  // derivers
+	Rparen token.Pos // position of ")"
+}
+
+// Pos and End implement [Node].
+func (d *Derive) Pos() token.Pos { return d.At }
+func (d *Derive) End() token.Pos { return d.Rparen + 1 }
+
 // A declaration is represented by one of the following declaration nodes.
 type (
 	// A BadDecl node is a placeholder for a declaration containing
@@ -999,6 +1011,7 @@ type (
 		Lparen token.Pos     // position of '(', if any
 		Specs  []Spec
 		Rparen token.Pos // position of ')', if any
+		Derive *Derive   // @derive annotation of a type declaration; or nil
 	}
 
 	// A FuncDecl node represents a function declaration.
@@ -1013,8 +1026,13 @@ type (
 
 // Pos and End implementations for declaration nodes.
 
-func (d *BadDecl) Pos() token.Pos  { return d.From }
-func (d *GenDecl) Pos() token.Pos  { return d.TokPos }
+func (d *BadDecl) Pos() token.Pos { return d.From }
+func (d *GenDecl) Pos() token.Pos {
+	if d.Derive != nil {
+		return d.Derive.At
+	}
+	return d.TokPos
+}
 func (d *FuncDecl) Pos() token.Pos { return d.Type.Pos() }
 
 func (d *BadDecl) End() token.Pos { return d.To }

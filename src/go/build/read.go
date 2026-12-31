@@ -394,6 +394,8 @@ func readGoInfo(f io.Reader, info *fileInfo) error {
 		}
 	}
 
+	addDerivedImports(r, info)
+
 	return nil
 }
 

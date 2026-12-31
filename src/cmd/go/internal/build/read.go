@@ -394,6 +394,8 @@ func readGoInfo(f io.Reader, info *fileInfo) error {
 		info.cgoBindings = HasCgoBindingPragma(r.buf)
 	}
 
+	addDerivedImports(r, info)
+
 	return nil
 }
 

@@ -1951,7 +1951,20 @@ func (p *printer) spec(spec ast.Spec, n int, doIndent bool) {
 
 func (p *printer) genDecl(d *ast.GenDecl) {
 	p.setComment(d.Doc)
-	p.setPos(d.Pos())
+	if x := d.Derive; x != nil {
+		p.setPos(x.At)
+		p.print(token.AT, &ast.Ident{Name: "derive"}, token.LPAREN)
+		for i, name := range x.Names {
+			if i > 0 {
+				p.print(token.COMMA, blank)
+			}
+			p.setPos(name.Pos())
+			p.print(name)
+		}
+		p.setPos(x.Rparen)
+		p.print(token.RPAREN, newline)
+	}
+	p.setPos(d.TokPos)
 	p.print(d.Tok, blank)
 
 	if d.Lparen.IsValid() || len(d.Specs) != 1 {

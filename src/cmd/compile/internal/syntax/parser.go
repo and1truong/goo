@@ -449,6 +449,14 @@ func (p *parser) fileOrNil() *File {
 			p.next()
 			f.DeclList = p.appendGroup(f.DeclList, p.typeDecl)
 
+		case _At:
+			if d := p.derivedTypeDeclOrNil(); d != nil {
+				f.DeclList = append(f.DeclList, d)
+			} else {
+				p.advance(_Import, _Const, _Type, _Var, _Func)
+				continue
+			}
+
 		case _Var:
 			p.next()
 			f.DeclList = p.appendGroup(f.DeclList, p.varDecl)
@@ -485,6 +493,46 @@ func (p *parser) fileOrNil() *File {
 	f.EOF = p.pos()
 
 	return f
+}
+
+// DerivedTypeDecl = "@" "derive" "(" identifier { "," identifier } [ "," ] ")" [ ";" ] "type" TypeSpec .
+func (p *parser) derivedTypeDeclOrNil() Decl {
+	p.want(_At)
+	if p.tok != _Name || p.lit != "derive" {
+		p.syntaxError("expected derive after @")
+		return nil
+	}
+	p.next()
+
+	var names []*Name
+	if p.tok != _Lparen {
+		p.syntaxError("expected ( after @derive")
+		return nil
+	}
+	p.next()
+	p.list("@derive argument list", _Comma, _Rparen, func() bool {
+		names = append(names, p.name())
+		return false
+	})
+	if len(names) == 0 {
+		p.syntaxError("empty @derive argument list")
+		return nil
+	}
+
+	p.got(_Semi) // automatically inserted after ) at the end of a line
+	if !p.got(_Type) {
+		p.syntaxError("@derive must be followed by a type declaration")
+		return nil
+	}
+	if p.tok == _Lparen {
+		p.syntaxError("@derive cannot apply to a grouped type declaration")
+		return nil
+	}
+	d := p.typeDecl(nil)
+	if td, ok := d.(*TypeDecl); ok {
+		td.Derive = names
+	}
+	return d
 }
 
 func isEmptyFuncDecl(dcl Decl) bool {

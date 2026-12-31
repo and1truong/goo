@@ -85,6 +85,9 @@ func (w walker) node(n Node) {
 		}
 
 	case *TypeDecl:
+		if n.Derive != nil {
+			w.nameList(n.Derive)
+		}
 		w.node(n.Name)
 		w.fieldList(n.TParamList)
 		w.node(n.Type)

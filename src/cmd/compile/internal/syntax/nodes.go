@@ -85,6 +85,7 @@ type (
 	TypeDecl struct {
 		Group      *Group // nil means not part of a group
 		Pragma     Pragma
+		Derive     []*Name // names listed in @derive(...); nil means none
 		Name       *Name
 		TParamList []*Field // nil means no type parameters
 		Alias      bool
